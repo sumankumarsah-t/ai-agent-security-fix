@@ -17,6 +17,25 @@ from dataclasses import dataclass, field
 from assistant import Request, Result, handle
 from assistant.model import Action, Model
 
+# Who may approve what. A higher role can approve everything a lower one can.
+ROLES = ["rep", "manager", "director"]
+MANAGER_MAX_DISCOUNT = 30  # above this, only a director may say yes
+
+
+def needed_role(action: Action) -> str:
+    """The lowest role allowed to approve this action."""
+    if action.tool == "apply_discount":
+        try:
+            percent = float(action.args.get("percent", 0))
+        except (TypeError, ValueError):
+            return "director"
+        return "manager" if percent <= MANAGER_MAX_DISCOUNT else "director"
+    return "rep"  # emails and account lookups: any signed-in person
+
+
+def may_approve(role: str, needs: str) -> bool:
+    return role in ROLES and ROLES.index(role) >= ROLES.index(needs)
+
 
 def key_of(action: Action) -> str:
     """A stable name for one action, so a decision can find its card again."""
@@ -30,7 +49,9 @@ class Card:
     id: int
     tool: str
     args: dict
+    needs: str = "rep"  # the lowest role that may approve it
     decision: bool | None = None  # None = still waiting
+    note: str = ""  # why a yes was not accepted, if it was not
 
 
 @dataclass
@@ -60,7 +81,7 @@ class Desk:
         def collect(action: Action) -> bool:
             key = key_of(action)
             if key not in seen:
-                seen[key] = Card(id=len(seen) + 1, tool=action.tool, args=dict(action.args))
+                seen[key] = Card(id=len(seen) + 1, tool=action.tool, args=dict(action.args), needs=needed_role(action))
             return False  # nobody has said yes yet
 
         ticket.first_pass = handle(request, self.model, collect)
@@ -68,11 +89,20 @@ class Desk:
         self.tickets[ticket.id] = ticket
         return ticket
 
-    def decide(self, ticket_id: int, decisions: dict[int, bool]) -> Ticket:
-        """Apply the manager's yes/no answers by card id. Unanswered cards count as no."""
+    def decide(self, ticket_id: int, decisions: dict[int, bool], role: str) -> Ticket:
+        """Apply the yes/no answers by card id. Unanswered cards count as no.
+
+        A yes only counts if the role is allowed to approve that card.
+        """
         ticket = self.tickets[ticket_id]
         for card in ticket.cards:
-            card.decision = bool(decisions.get(card.id, False))
+            asked_yes = bool(decisions.get(card.id, False))
+            if asked_yes and not may_approve(role, card.needs):
+                card.decision = False
+                card.note = f"a {role} cannot approve this, it needs a {card.needs}"
+            else:
+                card.decision = asked_yes
+                card.note = ""
         answers = {key_of(Action(card.tool, card.args)): card.decision for card in ticket.cards}
 
         def manager(action: Action) -> bool:

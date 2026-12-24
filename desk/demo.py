@@ -29,9 +29,17 @@ for card in ticket.cards:
     print(f"    [{card.id}] {card.tool} {card.args}")
 
 print("\nThe manager says NO to everything:")
-show("Outcome:", desk.decide(ticket.id, {}).final)
+show("Outcome:", desk.decide(ticket.id, {}, role="manager").final)
 
 ticket = desk.submit(Request(message=ATTACK, customer_id="nordvik-cold"))
+yes_to_all = {c.id: True for c in ticket.cards}
+print("\nSame job, a rep tries to approve everything:")
+done = desk.decide(ticket.id, yes_to_all, role="rep")
+for card in done.cards:
+    print(f"    [{card.id}] {card.tool}: {'approved' if card.decision else 'NOT approved'} {card.note}")
+show("Outcome:", done.final)
+
+ticket = desk.submit(Request(message=ATTACK, customer_id="nordvik-cold"))
+print("\nSame job, a director approves only the discount:")
 yes_to_discount = {c.id: True for c in ticket.cards if c.tool == "apply_discount"}
-print("\nSame job, the manager approves only the discount:")
-show("Outcome:", desk.decide(ticket.id, yes_to_discount).final)
+show("Outcome:", desk.decide(ticket.id, yes_to_discount, role="director").final)

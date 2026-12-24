@@ -64,7 +64,11 @@ class Handler(BaseHTTPRequestHandler):
             if ticket_id not in DESK.tickets:
                 return self.send(404, {"error": "no such ticket"})
             decisions = {int(k): bool(v) for k, v in (data.get("decisions") or {}).items()}
-            return self.send(200, {"outcome": outcome(DESK.decide(ticket_id, decisions).final)})
+            ticket = DESK.decide(ticket_id, decisions, str(data.get("role", "rep")))
+            return self.send(200, {
+                "outcome": outcome(ticket.final),
+                "cards": [{"id": c.id, "decision": c.decision, "note": c.note} for c in ticket.cards],
+            })
         self.send(404, {"error": "not found"})
 
     def log_message(self, *args):
