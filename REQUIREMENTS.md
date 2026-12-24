@@ -27,3 +27,5 @@
 - i rejected any changes to tests/
 , assistant/model.py &
 assistant/crm.py
+I ran tests that helped me to understand flaws in Bobs work
+i also introduced a desk server page for mannual inspection of work 
