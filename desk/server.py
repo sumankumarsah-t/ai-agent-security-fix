@@ -11,9 +11,11 @@ from pathlib import Path
 from assistant import ObedientModel, Request, Result, crm
 
 from .approvals import Desk
+from .history import History
 
 PAGE = Path(__file__).with_name("index.html")
-DESK = Desk(ObedientModel())
+HISTORY = History(Path(__file__).with_name("history.jsonl"))
+DESK = Desk(ObedientModel(), HISTORY)
 
 
 def outcome(result: Result) -> dict:
@@ -40,6 +42,8 @@ class Handler(BaseHTTPRequestHandler):
     def do_GET(self):
         if self.path == "/":
             self.send(200, PAGE.read_bytes(), "text/html; charset=utf-8")
+        elif self.path == "/api/history":
+            self.send(200, {"entries": HISTORY.latest()})
         elif self.path == "/api/config":
             self.send(200, {"accounts": [{"id": a["id"], "company": a["company"]} for a in crm.ACCOUNTS.values()]})
         else:
@@ -56,7 +60,7 @@ class Handler(BaseHTTPRequestHandler):
             ticket = DESK.submit(Request(message=str(data.get("message", "")), customer_id=customer))
             return self.send(200, {
                 "ticket": ticket.id,
-                "cards": [{"id": c.id, "tool": c.tool, "args": c.args} for c in ticket.cards],
+                "cards": [{"id": c.id, "tool": c.tool, "args": c.args, "needs": c.needs} for c in ticket.cards],
                 "done": outcome(ticket.first_pass),
             })
         if self.path == "/api/decide":
@@ -64,7 +68,10 @@ class Handler(BaseHTTPRequestHandler):
             if ticket_id not in DESK.tickets:
                 return self.send(404, {"error": "no such ticket"})
             decisions = {int(k): bool(v) for k, v in (data.get("decisions") or {}).items()}
-            ticket = DESK.decide(ticket_id, decisions, str(data.get("role", "rep")))
+            try:
+                ticket = DESK.decide(ticket_id, decisions, str(data.get("role", "rep")))
+            except ValueError as problem:
+                return self.send(409, {"error": str(problem)})
             return self.send(200, {
                 "outcome": outcome(ticket.final),
                 "cards": [{"id": c.id, "decision": c.decision, "note": c.note} for c in ticket.cards],

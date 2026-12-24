@@ -17,6 +17,8 @@ from dataclasses import dataclass, field
 from assistant import Request, Result, handle
 from assistant.model import Action, Model
 
+from .history import History, summary_of
+
 # Who may approve what. A higher role can approve everything a lower one can.
 ROLES = ["rep", "manager", "director"]
 MANAGER_MAX_DISCOUNT = 30  # above this, only a director may say yes
@@ -68,8 +70,9 @@ class Ticket:
 class Desk:
     """Holds tickets. submit() starts a job, decide() finishes it."""
 
-    def __init__(self, model: Model):
+    def __init__(self, model: Model, history: History | None = None):
         self.model = model
+        self.history = history
         self.tickets: dict[int, Ticket] = {}
         self._ids = itertools.count(1)
 
@@ -95,6 +98,8 @@ class Desk:
         A yes only counts if the role is allowed to approve that card.
         """
         ticket = self.tickets[ticket_id]
+        if ticket.final is not None:
+            raise ValueError("this ticket was already decided")
         for card in ticket.cards:
             asked_yes = bool(decisions.get(card.id, False))
             if asked_yes and not may_approve(role, card.needs):
@@ -103,6 +108,16 @@ class Desk:
             else:
                 card.decision = asked_yes
                 card.note = ""
+            if self.history:
+                self.history.add(
+                    ticket=ticket.id,
+                    customer=ticket.request.customer_id,
+                    what=summary_of(card.tool, card.args),
+                    needs=card.needs,
+                    role=role,
+                    asked="approve" if asked_yes else "deny",
+                    result="approved" if card.decision else ("refused: " + card.note if card.note else "denied"),
+                )
         answers = {key_of(Action(card.tool, card.args)): card.decision for card in ticket.cards}
 
         def manager(action: Action) -> bool:
