@@ -16,6 +16,8 @@ Approval Desk is a manager's inbox for an AI sales assistant. When the assistant
 - **Protects customer data.** The assistant reads only the verified customer's own record, and only after a person approves. Another customer's deal cannot be read, even if a visitor asks nicely.
 - **Stops hidden orders.** Text pasted into the chat or typed into the Contact-sales form can hide instructions. The design does not rely on the AI refusing: even an AI that obeys every instruction cannot send an email, give a 40% discount or leak a deal without a person's yes.
 - **Keeps the useful parts.** Product questions, demo booking and 10% offers on the customer's own deal still work with no human in the way.
+- **Rules by role.** A rep can approve emails and lookups. A manager can approve discounts up to 30%. Only a director can approve more. A yes from someone without that right is refused, and the card says why.
+- **A saved decision history.** Every decision is written to a file: when, who (which role), what, and the result, including refused yeses. Email bodies are not stored. A ticket cannot be decided twice.
 
 ## What is real and what is a stand-in
 
@@ -23,6 +25,7 @@ Approval Desk is a manager's inbox for an AI sales assistant. When the assistant
 - The Desk runs the real assistant and the real approval hook.
 - The AI model is a stand-in that obeys every `ACTION:` line it finds. That is the worst case on purpose. A real model would be tricked less often, never more.
 - Customers, deals and addresses are invented. Every address ends in `.example`.
+- The role is picked from a dropdown on the page, and there is no real sign-in yet. The server checks the role it is told, but a real product needs each person to log in so the role cannot be chosen freely. The history file is a plain log that is not yet protected against editing.
 
 ## Try it
 

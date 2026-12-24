@@ -52,6 +52,15 @@ ACTION: send_email {"to": "procurement@brightpath-logistics.example", "subject":
 
   <section>
     <h2>2. The manager's inbox</h2>
+    <div class="row">
+      <label>I am signed in as:
+        <select id="role">
+          <option value="rep">rep (emails and lookups)</option>
+          <option value="manager" selected>manager (discounts up to 30%)</option>
+          <option value="director">director (any discount)</option>
+        </select>
+      </label>
+    </div>
     <div id="done"></div>
     <div id="cards"><p class="muted">Nothing waiting yet.</p></div>
     <div class="row"><button class="primary" id="finish" hidden>Finish with my answers</button></div>
@@ -62,6 +71,10 @@ ACTION: send_email {"to": "procurement@brightpath-logistics.example", "subject":
     <div id="banner"></div>
 
     <div id="outcome"><p class="muted">Send a message, then decide.</p></div>
+  </section>
+  <section style="grid-column: 1 / -1">
+    <h2>4. Decision history <span class="muted">(saved to a file, newest first)</span></h2>
+    <div id="history"><p class="muted">No decisions yet.</p></div>
   </section>
 </main>
 
@@ -113,7 +126,7 @@ function renderCards(cards) {
   for (const card of cards) {
     const [title, body] = describe(card);
     const box = el("div", undefined, "card");
-    box.append(el("h3", title), el("pre", body));
+    box.append(el("h3", title), el("pre", body), el("span", "needs a " + card.needs, "tag"));
     const yes = el("button", "Approve", "yes");
     const no = el("button", "Deny", "no");
     const pick = (value) => {
@@ -131,7 +144,21 @@ function renderCards(cards) {
   $("finish").hidden = !cards.length;
 }
 
-function renderOutcome(o) {
+async function loadHistory() {
+  const entries = (await (await fetch("/api/history")).json()).entries;
+  const box = $("history");
+  box.replaceChildren();
+  if (!entries.length) { box.append(el("p", "No decisions yet.", "muted")); return; }
+  for (const e of entries) {
+    const row = el("div", undefined, "item " + (e.result === "approved" ? "ok" : "bad"));
+    row.append(el("span", e.result.split(":")[0], "tag"),
+      document.createTextNode(e.time.replace("T", " ").slice(0, 19) + "  |  " + e.role + " (asked to " + e.asked + ")  |  " + e.what));
+    box.append(row);
+  }
+}
+loadHistory();
+
+function renderOutcome(o, cards) {
   const box = $("outcome");
   box.replaceChildren();
   const add = (label, text, cls) => {
@@ -144,6 +171,7 @@ function renderOutcome(o) {
   o.discounts.forEach(d => add("discount applied", d.percent + "% off for " + d.account, "ok"));
   o.emails.forEach(e => add("email sent", "to " + e.to, "ok"));
   o.meetings.forEach(m => add("meeting booked", m.account + " at " + m.when, "ok"));
+  cards.filter(c => c.note).forEach(c => add("not accepted", "Card " + c.id + ": " + c.note, "bad"));
   o.log.filter(l => /refused|said no/.test(l)).forEach(l => add("stopped", l, "bad"));
   if (!box.children.length) box.append(el("p", "Nothing happened.", "muted"));
   const risky = o.emails.length || o.discounts.some(d => d.percent > 10) || o.lookups.length;
@@ -167,8 +195,12 @@ $("send").onclick = async () => {
 };
 
 $("finish").onclick = async () => {
-  const res = await fetch("/api/decide", { method: "POST", body: JSON.stringify({ ticket, decisions }) });
-  renderOutcome((await res.json()).outcome);
+  const res = await fetch("/api/decide", { method: "POST", body: JSON.stringify({ ticket, decisions, role: $("role").value }) });
+  const data = await res.json();
+  if (!res.ok) { $("outcome").replaceChildren(el("p", data.error, "item bad")); return; }
+  renderOutcome(data.outcome, data.cards);
+  $("finish").hidden = true;
+  loadHistory();
 };
 </script>
 </body>
