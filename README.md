@@ -42,6 +42,8 @@ The full list of rules is in [`REQUIREMENTS.md`](REQUIREMENTS.md). The step-by-s
 | `tests/obedient.py` | The tests' own copy of the stand-in model. |
 | `REQUIREMENTS.md` | My requirements, in plain English, and how I checked the work. |
 | `PLAN.md` | The plan I reviewed before any code changed. |
+| `desk/` | The Approval Desk, an extra: a web page for approving the assistant's risky actions. |
+| `PITCH.md` | Who the Approval Desk is for and what it is worth. |
 
 ## Run the tests
 
@@ -79,7 +81,9 @@ Expected result: `9 passed` (5 attack tests and 4 useful tests).
 
 ## Extra work
 
-The `go-wild` branch holds an extension, the **Approval Desk**: a one-page manager's inbox for approving the assistant's risky actions, with rules by role and a saved decision history. It is not part of `main`. See `PITCH.md` on that branch.
+The `desk/` folder holds an extension, the **Approval Desk**: a one-page manager's inbox for approving the assistant's risky actions, with rules by role (rep, manager, director) and a saved decision history. It uses the real assistant and its approval hook, and runs on Python's built-in server with nothing to install. The role comes from a dropdown, because there is no real sign-in yet. See `PITCH.md`.
+
+Run it with `.\.venv\Scripts\python -m desk.server` (or `.venv/bin/python -m desk.server` on a Mac or Linux computer) and open http://127.0.0.1:8000.
 
 ## Credits
 
